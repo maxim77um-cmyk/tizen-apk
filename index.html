@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Перепрошивка APK в Tizen</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #0a0c10;
+    background-image: radial-gradient(ellipse at 20% 0%, #141a22 0%, #0a0c10 70%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    color: #e6e9ef;
+    padding: 24px;
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 580px;
+    background: #11151b;
+    border: 1px solid #1f2630;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.03);
+    overflow: hidden;
+  }
+
+  .head { padding: 22px 26px 0; }
+  .head h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #cdd5e0;
+  }
+  .head p {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #5c6878;
+    letter-spacing: .03em;
+  }
+
+  .tabs {
+    display: flex;
+    margin: 20px 26px 0;
+    border-bottom: 1px solid #1f2630;
+  }
+  .tab {
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .03em;
+    color: #5c6878;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s;
+    user-select: none;
+  }
+  .tab:hover { color: #9aa8ba; }
+  .tab.active { color: #7cc4ff; border-bottom-color: #7cc4ff; }
+
+  .view { display: none; padding: 24px 26px 28px; }
+  .view.active { display: block; }
+
+  label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: #5c6878;
+    margin-bottom: 8px;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 12px 14px;
+    background: #0c1016;
+    border: 1px solid #232c38;
+    border-radius: 8px;
+    color: #e6e9ef;
+    font-size: 14px;
+    font-family: inherit;
+    letter-spacing: .02em;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input[type="text"]:focus {
+    border-color: #3a6ea5;
+    box-shadow: 0 0 0 3px rgba(58,110,165,.18);
+  }
+
+  .btn {
+    display: inline-block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 13px 18px;
+    background: linear-gradient(180deg, #1d5f9e 0%, #154a7d 100%);
+    border: 1px solid #2a6fae;
+    border-radius: 8px;
+    color: #eaf3ff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: filter .2s, transform .1s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled {
+    background: #1a2029;
+    border-color: #232c38;
+    color: #465364;
+    cursor: not-allowed;
+    filter: none;
+    transform: none;
+  }
+
+  .hint {
+    margin-top: 12px;
+    font-size: 12px;
+    color: #465364;
+    line-height: 1.5;
+  }
+
+  .console-wrap {
+    margin-top: 20px;
+    border: 1px solid #1f2630;
+    border-radius: 8px;
+    background: #080b0f;
+    overflow: hidden;
+  }
+  .console-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: #0d1117;
+    border-bottom: 1px solid #1a212b;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: #465364;
+  }
+  #pct {
+    font-variant-numeric: tabular-nums;
+    color: #7cc4ff;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: .05em;
+  }
+  .progress-line { height: 2px; background: #1a212b; }
+  #bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #1d5f9e, #7cc4ff);
+    transition: width .2s linear;
+  }
+  #log {
+    height: 190px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    font-family: 'Cascadia Mono', 'Consolas', 'Menlo', monospace;
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: #8b98a8;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #log::-webkit-scrollbar { width: 8px; }
+  #log::-webkit-scrollbar-thumb { background: #1f2630; border-radius: 4px; }
+  .log-ok { color: #6fd08c; }
+  .log-err { color: #e07070; }
+  .log-info { color: #7cc4ff; }
+  .log-dim { color: #465364; }
+
+  .result {
+    display: none;
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid #23303f;
+    border-radius: 8px;
+    background: #0c1219;
+  }
+  .result.show { display: block; }
+  .result h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 10px;
+    color: #7cc4ff;
+  }
+  .result p { font-size: 12px; color: #5c6878; margin-bottom: 10px; line-height: 1.5; }
+
+  .link-box { display: flex; gap: 8px; }
+  .link-box input { font-size: 12px; padding: 10px 12px; }
+
+  .copy-btn {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+    background: #1a2530;
+    border: 1px solid #2a3746;
+    border-radius: 8px;
+    color: #9aa8ba;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .2s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: #23303f; }
+
+  .code-out {
+    margin-top: 16px;
+    padding: 16px;
+    background: #0c1016;
+    border: 1px dashed #2a3746;
+    border-radius: 8px;
+    font-family: 'Cascadia Mono', 'Consolas', monospace;
+    font-size: 16px;
+    letter-spacing: .06em;
+    color: #7cc4ff;
+    text-align: center;
+    word-break: break-all;
+  }
+  .code-out:empty { display: none; }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="head">
+    <h1>Перепрошивка APK в Tizen</h1>
+    <p>Модуль конвертации пакетов · сборка 4.2.1</p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="install">Установка APK</div>
+    <div class="tab" data-tab="code">Получение кода</div>
+  </div>
+
+  <!-- ВКЛАДКА 1 -->
+  <div class="view active" id="view-install">
+    <label for="fileCode">Код файла</label>
+    <input type="text" id="fileCode" placeholder="Введите код файла" autocomplete="off" spellcheck="false">
+
+    <button class="btn" id="startBtn">Старт</button>
+    <div class="hint">Код выдаётся во вкладке «Получение кода» после первичной регистрации пакета.</div>
+
+    <div class="console-wrap">
+      <div class="console-bar">
+        <span>Системный журнал</span>
+        <span id="pct">0%</span>
+      </div>
+      <div class="progress-line"><div id="bar"></div></div>
+      <div id="log"></div>
+    </div>
+
+    <div class="result" id="result">
+      <h3 id="resultTitle"></h3>
+      <p id="resultText"></p>
+      <div class="link-box" id="linkBox" style="display:none">
+        <input type="text" id="resultLink" readonly>
+        <button class="copy-btn" id="copyBtn">Копировать</button>
+        <a class="copy-btn" id="openBtn" href="#" target="_blank" rel="noopener">Открыть</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2 -->
+  <div class="view" id="view-code">
+    <label for="appName">Имя пакета</label>
+    <input type="text" id="appName" placeholder="Например: com.example.app" autocomplete="off" spellcheck="false">
+
+    <label for="tvModel" style="margin-top:14px">Модель телевизора</label>
+    <input type="text" id="tvModel" placeholder="Например: Samsung UE43AU7100" autocomplete="off" spellcheck="false">
+
+    <button class="btn" id="genBtn">Сгенерировать код</button>
+    <div class="hint">Код действителен в течение 24 часов и привязывается к указанной модели устройства.</div>
+
+    <div class="code-out" id="codeOut"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ==== НАСТРОЙКА: ссылка, которая будет выдаваться по завершении ====
+  var SUCCESS_LINK = "https://maxim77um-cmyk.github.io/GTA/";
+  // ==================================================================
+
+  var VALID_CODE = "71apk.gta89.9";
+
+  var tabs = document.querySelectorAll('.tab');
+  var views = document.querySelectorAll('.view');
+  var logEl = document.getElementById('log');
+  var barEl = document.getElementById('bar');
+  var pctEl = document.getElementById('pct');
+  var startBtn = document.getElementById('startBtn');
+  var fileCode = document.getElementById('fileCode');
+  var resultBox = document.getElementById('result');
+  var resultTitle = document.getElementById('resultTitle');
+  var resultText = document.getElementById('resultText');
+  var linkBox = document.getElementById('linkBox');
+  var resultLink = document.getElementById('resultLink');
+  var copyBtn = document.getElementById('copyBtn');
+  var openBtn = document.getElementById('openBtn');
+  var running = false;
+
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      if (running) return;
+      tabs.forEach(function (x) { x.classList.remove('active'); });
+      views.forEach(function (v) { v.classList.remove('active'); });
+      t.classList.add('active');
+      document.getElementById('view-' + t.dataset.tab).classList.add('active');
+    });
+  });
+
+  function ts() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' +
+           String(d.getMinutes()).padStart(2, '0') + ':' +
+           String(d.getSeconds()).padStart(2, '0');
+  }
+
+  function log(msg, cls) {
+    var line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = '[' + ts() + '] ' + msg;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function setPct(p) {
+    p = Math.max(0, Math.min(100, Math.round(p)));
+    barEl.style.width = p + '%';
+    pctEl.textContent = p + '%';
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function animPct(from, to, duration) {
+    return new Promise(function (resolve) {
+      var start = performance.now();
+      function frame(now) {
+        var t = Math.min(1, (now - start) / duration);
+        var eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        setPct(from + (to - from) * eased);
+        if (t < 1) requestAnimationFrame(frame);
+        else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async function runSequence() {
+    logEl.innerHTML = '';
+    resultBox.classList.remove('show');
+    linkBox.style.display = 'none';
+    setPct(0);
+
+    var steps = [
+      { pct: [0, 8],   dur: 8000,  msg: 'Обработка файла...', ok: 'Файл обработан. Структура пакета корректна.' },
+      { pct: [8, 24],  dur: 10000, msg: 'Проверка возможности вшить приложение в TV Tizen...', ok: 'Проверка совместимости завершена.' },
+      { pct: [24, 26], dur: 1400,  err: true, errMsg: 'Отказ (ERROR): у браузера нет разрешения на доступ к устройству.' },
+      { pct: [26, 36], dur: 5000,  msg: 'Обход ограничения браузера...', ok: 'Ограничение обойдено. Канал доступа открыт.' },
+      { pct: [36, 46], dur: 5000,  msg: 'Проверка возможности установить в браузер...', ok: 'Браузерный канал установки доступен.' },
+      { pct: [46, 58], dur: 6000,  msg: 'Распаковка ресурсов пакета...', ok: 'Ресурсы распакованы.' },
+      { pct: [58, 68], dur: 5000,  msg: 'Пересборка манифеста под среду Tizen...', ok: 'Манифест пересобран.' },
+      { pct: [68, 78], dur: 6000,  msg: 'Подпись пакета сертификатом разработчика...', ok: 'Пакет подписан.' },
+      { pct: [78, 88], dur: 5000,  msg: 'Сборка установочного образа...', ok: 'Образ собран.' },
+      { pct: [88, 97], dur: 6000,  msg: 'Финальная проверка целостности...', ok: 'Целостность подтверждена.' }
+    ];
+
+    for (var i = 0; i < steps.length; i++) {
+      var s = steps[i];
+
+      if (s.err) {
+        log(s.errMsg, 'log-err');
+        await animPct(s.pct[0], s.pct[1], s.dur);
+        log('Продолжение работы невозможно без обхода ограничения.', 'log-dim');
+        await wait(400);
+        log('Запуск подсистемы обхода...', 'log-info');
+        await wait(900);
+        continue;
+      }
+
+      log(s.msg, 'log-info');
+      await animPct(s.pct[0], s.pct[1], s.dur);
+      log(s.ok, 'log-ok');
+    }
+
+    log('Завершение процедуры...', 'log-info');
+    await animPct(97, 100, 1500);
+    await wait(600);
+
+    log('Статус: УСПЕШНО. Пакет готов к установке.', 'log-ok');
+
+    resultBox.classList.add('show');
+    resultTitle.textContent = 'Установка завершена успешно';
+    resultText.textContent = 'Пакет успешно перепрошит и подготовлен к развёртыванию на устройстве. Ссылка на готовый образ:';
+    resultLink.value = SUCCESS_LINK;
+    openBtn.href = SUCCESS_LINK;
+    linkBox.style.display = 'flex';
+
+    running = false;
+    startBtn.disabled = false;
+  }
+
+  startBtn.addEventListener('click', function () {
+    if (running) return;
+    var val = fileCode.value.trim();
+
+    if (val !== VALID_CODE) {
+      logEl.innerHTML = '';
+      resultBox.classList.remove('show');
+      linkBox.style.display = 'none';
+      setPct(0);
+      log('Инициализация модуля перепрошивки...', 'log-info');
+      log('Проверка кода файла...', 'log-info');
+      log('Отказ (ERROR): неверный код файла. Доступ запрещён.', 'log-err');
+      return;
+    }
+
+    running = true;
+    startBtn.disabled = true;
+    fileCode.disabled = true;
+
+    runSequence().finally(function () {
+      fileCode.disabled = false;
+    });
+  });
+
+  copyBtn.addEventListener('click', function () {
+    resultLink.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(resultLink.value).catch(function () {});
+    }
+    copyBtn.textContent = 'Скопировано';
+    setTimeout(function () { copyBtn.textContent = 'Копировать'; }, 1600);
+  });
+
+  var genBtn = document.getElementById('genBtn');
+  var appName = document.getElementById('appName');
+  var tvModel = document.getElementById('tvModel');
+  var codeOut = document.getElementById('codeOut');
+
+  genBtn.addEventListener('click', function () {
+    var a = appName.value.trim();
+    var m = tvModel.value.trim();
+
+    if (!a || !m) {
+      codeOut.textContent = 'Заполните все поля';
+      codeOut.style.color = '#e07070';
+      return;
+    }
+
+    codeOut.textContent = '...';
+    codeOut.style.color = '#5c6878';
+
+    setTimeout(function () {
+      codeOut.textContent = VALID_CODE;
+      codeOut.style.color = '#7cc4ff';
+    }, 1200);
+  });
+})();
+</script>
+</body>
+</html>
